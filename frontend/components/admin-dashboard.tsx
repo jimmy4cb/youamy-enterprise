@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import AdminInquiries from "@/components/admin-inquiries";
 import AdminAppointments from "@/components/admin-appointments";
 import AdminJobApplications from "@/components/admin-job-applications";
@@ -85,6 +85,89 @@ type ShopProduct = {
   purchasable: boolean;
   booking_kind: "none" | "car" | "short_stay" | "sanitation";
 };
+
+function ProductImageField({
+  initialUrls,
+  uploading,
+  onUploadingChange,
+}: {
+  initialUrls: string[];
+  uploading: boolean;
+  onUploadingChange: (value: boolean) => void;
+}) {
+  const [imageUrls, setImageUrls] = useState(initialUrls);
+  const [uploadError, setUploadError] = useState("");
+
+  async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files || []);
+    event.currentTarget.value = "";
+    if (!files.length) return;
+
+    setUploadError("");
+    onUploadingChange(true);
+    try {
+      for (const file of files) {
+        const formData = new FormData();
+        formData.set("file", file);
+        const response = await fetch("/api/admin/product-images", {
+          method: "POST",
+          body: formData,
+        });
+        const result = await response.json() as { url?: string; error?: string };
+        if (!response.ok || !result.url) {
+          throw new Error(result.error || `Could not upload ${file.name}.`);
+        }
+        const url = result.url;
+        setImageUrls((current) => [...current, url]);
+      }
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Could not upload images.");
+    } finally {
+      onUploadingChange(false);
+    }
+  }
+
+  return (
+    <div className="admin-field-wide admin-image-field" style={{ gridColumn: "1 / -1" }}>
+      <label className="admin-image-picker">
+        Upload photos
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          multiple
+          disabled={uploading}
+          onChange={uploadImages}
+        />
+      </label>
+      <p className="admin-image-hint">Choose JPEG, PNG, WebP or GIF images up to 5 MB each, or add photo URLs below.</p>
+      <textarea
+        name="image_urls"
+        rows={3}
+        value={imageUrls.join("\n")}
+        onChange={(event) => setImageUrls(event.currentTarget.value.split(/\r?\n/))}
+        aria-label="Photo URLs, one per line"
+      />
+      {imageUrls.some((url) => url.trim()) && (
+        <div className="admin-image-previews">
+          {imageUrls.map((url, index) => url.trim() ? (
+            <div className="admin-image-preview" key={`${url}-${index}`}>
+              <Image src={url} alt={`Listing photo ${index + 1}`} width={72} height={56} unoptimized />
+              <button
+                type="button"
+                aria-label={`Remove listing photo ${index + 1}`}
+                onClick={() => setImageUrls((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+              >
+                ×
+              </button>
+            </div>
+          ) : null)}
+        </div>
+      )}
+      {uploading && <p className="admin-image-hint" role="status">Uploading photos…</p>}
+      {uploadError && <p className="admin-image-error" role="alert">{uploadError}</p>}
+    </div>
+  );
+}
 
 type ShopOrder = {
   id: string;
@@ -196,6 +279,7 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
   const [productQuery, setProductQuery] = useState("");
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ShopProduct | null>(null);
+  const [uploadingImages, setUploadingImages] = useState(false);
 
   const [orders, setOrders] = useState<ShopOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -372,6 +456,10 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
   async function addShopProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (uploadingImages) {
+      setError("Wait for photo uploads to finish before publishing.");
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const response = await fetch("/api/admin/shop/products", {
       method: "POST",
@@ -406,6 +494,10 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
     event.preventDefault();
     if (!editingProduct) return;
     setError("");
+    if (uploadingImages) {
+      setError("Wait for photo uploads to finish before saving.");
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const response = await fetch(`/api/admin/shop/products/${editingProduct.id}`, {
       method: "PATCH",
@@ -1409,11 +1501,11 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
       )}
 
       {showProductForm && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => setShowProductForm(false)}>
+        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => { if (!uploadingImages) setShowProductForm(false); }}>
           <div className="admin-modal admin-staff-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
             <div className="admin-modal-head">
               <div><p>Storefront &amp; fleet</p><h2>Add shop product / listing</h2></div>
-              <button type="button" onClick={() => setShowProductForm(false)} aria-label="Close">×</button>
+              <button type="button" onClick={() => setShowProductForm(false)} aria-label="Close" disabled={uploadingImages}>×</button>
             </div>
             <form className="admin-form" onSubmit={addShopProduct}>
               <label>Product / listing title<input name="title" required /></label>
@@ -1460,17 +1552,18 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
                 Description
                 <input name="description" />
               </label>
-              <label className="admin-field-wide" style={{ gridColumn: "1 / -1" }}>
-                Photo URLs (one per line — local paths e.g. {localImagePresets[0]})
-                <textarea name="image_urls" rows={2} defaultValue={localImagePresets[0]} />
-              </label>
+              <ProductImageField
+                initialUrls={[localImagePresets[0]]}
+                uploading={uploadingImages}
+                onUploadingChange={setUploadingImages}
+              />
               <label style={{ display: "flex", alignItems: "center", gap: 8, gridColumn: "1 / -1" }}>
                 <input type="checkbox" name="purchasable" defaultChecked style={{ width: 18, height: 18 }} />
                 <span>Available for order; payment is due at the scheduled physical visit</span>
               </label>
               <div className="admin-form-actions">
-                <button type="button" onClick={() => setShowProductForm(false)}>Cancel</button>
-                <button type="submit">Publish product</button>
+                <button type="button" onClick={() => setShowProductForm(false)} disabled={uploadingImages}>Cancel</button>
+                <button type="submit" disabled={uploadingImages}>{uploadingImages ? "Uploading photos…" : "Publish product"}</button>
               </div>
             </form>
           </div>
@@ -1478,11 +1571,11 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
       )}
 
       {editingProduct && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => setEditingProduct(null)}>
+        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => { if (!uploadingImages) setEditingProduct(null); }}>
           <div className="admin-modal admin-staff-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
             <div className="admin-modal-head">
               <div><p>Update listing</p><h2>Edit product</h2></div>
-              <button type="button" onClick={() => setEditingProduct(null)} aria-label="Close">×</button>
+              <button type="button" onClick={() => setEditingProduct(null)} aria-label="Close" disabled={uploadingImages}>×</button>
             </div>
             <form className="admin-form" onSubmit={saveShopProduct}>
               <label>Product / listing title<input name="title" defaultValue={editingProduct.title} required /></label>
@@ -1544,13 +1637,15 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
                 Description
                 <input name="description" defaultValue={editingProduct.description} />
               </label>
-              <label className="admin-field-wide" style={{ gridColumn: "1 / -1" }}>
-                Photo URLs (one per line)
-                <textarea name="image_urls" rows={2} defaultValue={(editingProduct.image_urls || []).join("\n")} />
-              </label>
+              <ProductImageField
+                key={editingProduct.id}
+                initialUrls={editingProduct.image_urls || []}
+                uploading={uploadingImages}
+                onUploadingChange={setUploadingImages}
+              />
               <div className="admin-form-actions">
-                <button type="button" onClick={() => setEditingProduct(null)}>Cancel</button>
-                <button type="submit">Save changes</button>
+                <button type="button" onClick={() => setEditingProduct(null)} disabled={uploadingImages}>Cancel</button>
+                <button type="submit" disabled={uploadingImages}>{uploadingImages ? "Uploading photos…" : "Save changes"}</button>
               </div>
             </form>
           </div>

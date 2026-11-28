@@ -4,6 +4,8 @@ Use Supabase's **Transaction pooler** connection string as the server-only `DATA
 
 After setting `DATABASE_URL` in `frontend/.env`, run `npm run db:check`. This performs read-only queries to verify the database connection and check for `yel.admin_users`; it does not apply migrations. For a fresh project, apply [`backend/supabase/migrations/20261127011201_yel_platform_baseline.sql`](backend/supabase/migrations/20261127011201_yel_platform_baseline.sql) as the baseline. Alternatively, apply [`backend/database/migrations/202611250001_platform_postgres.sql`](backend/database/migrations/202611250001_platform_postgres.sql) in the Supabase SQL Editor. These are equivalent baselines; apply only one.
 
+After the baseline and admin-role migrations, apply [`backend/supabase/migrations/20261128192657_add_product_images.sql`](backend/supabase/migrations/20261128192657_add_product_images.sql) in the Supabase SQL Editor. Admin listing photos are stored in this database table; uploads accept JPEG, PNG, WebP and GIF files up to 5 MB each.
+
 Admin sign-in and customer authentication use the server-side `pg` connection; neither flow uses Supabase Auth. The `SUPABASE_URL`, publishable key, secret key, and JWKS URL are not used by the app's database code; never expose the secret key in a `NEXT_PUBLIC_` variable. Copy the pooler URL from Supabase's Connect dialog rather than composing it manually.
 
 Set `ADMIN_BOOTSTRAP_EMAIL` and a fresh, unique `ADMIN_BOOTSTRAP_PASSWORD` (at least 12 characters) in Vercel for first-admin creation. The first request creates the `super_admin` if the private `yel.admin_users` table is empty. Remove the bootstrap credentials after the first successful login and TOTP setup.

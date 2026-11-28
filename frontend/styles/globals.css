@@ -3684,6 +3684,99 @@ button {
   font-weight: 800;
 }
 
+.admin-image-field {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-form .admin-image-picker {
+  width: fit-content;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #aebaca;
+  border-radius: 6px;
+  background: #f7f9fc;
+  padding: 0 14px;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.admin-image-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.admin-image-picker:focus-within {
+  outline: 3px solid rgb(37 99 235 / 20%);
+  outline-offset: 2px;
+}
+
+.admin-form .admin-image-field textarea {
+  width: 100%;
+  min-height: 68px;
+  border: 1px solid #dfe5ec;
+  border-radius: 6px;
+  background: white;
+  padding: 10px;
+  color: var(--ink);
+  font-size: 12px;
+  resize: vertical;
+}
+
+.admin-image-hint,
+.admin-image-error {
+  margin: 0;
+  color: #667287;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.admin-image-error {
+  color: #b42318;
+}
+
+.admin-image-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-image-preview {
+  position: relative;
+  width: 72px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid #dfe5ec;
+  border-radius: 5px;
+  background: #f7f9fc;
+}
+
+.admin-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-image-preview button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(18 31 51 / 85%);
+  color: white;
+  line-height: 1;
+}
+
 .admin-field-wide {
   grid-column: span 1;
 }
@@ -7680,6 +7773,13 @@ html[data-theme="dark"] .checkout-form select,
 html[data-theme="dark"] .checkout-form textarea,
 html[data-theme="dark"] .chatbot-form input,
 html[data-theme="dark"] .location-search {
+  border-color: var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .admin-form .admin-image-picker,
+html[data-theme="dark"] .admin-image-preview {
   border-color: var(--line);
   background: var(--surface-subtle);
   color: var(--ink);
