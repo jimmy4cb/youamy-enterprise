@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import type { RowDataPacket } from "@backend/lib/postgres";
-import { executeSql, queryOne, queryRows } from "./postgres";
+import { executeSql, queryOne, queryRows, toPostgresDatetime, withTransaction } from "./postgres";
 import { bindDatabaseRoleForAdmin } from "./postgres/role-context";
 
 export const SESSION_COOKIE = "yel_admin_session";
@@ -131,6 +132,92 @@ export async function listRecentActivity(limit = 100) {
 
 export function createToken(): string {
   return crypto.randomBytes(32).toString("hex");
+}
+
+interface AdminResetAccountRow extends RowDataPacket {
+  id: number;
+  name: string;
+  email: string;
+}
+
+interface AdminResetTokenRow extends RowDataPacket {
+  user_id: number;
+}
+
+export async function createAdminPasswordReset(email: string): Promise<{
+  token: string;
+  name: string;
+  email: string;
+} | null> {
+  const account = await queryOne<AdminResetAccountRow>(
+    `SELECT id, name, email FROM admin_users WHERE email = ? AND active = 1 LIMIT 1`,
+    [email.trim().toLowerCase()],
+  );
+  if (!account) return null;
+
+  const recentRequest = await queryOne<RowDataPacket>(
+    `SELECT token_hash FROM admin_password_resets
+     WHERE user_id = ? AND created_at > ?
+     LIMIT 1`,
+    [account.id, toPostgresDatetime(new Date(Date.now() - 60 * 1000))],
+  );
+  if (recentRequest) return null;
+
+  const token = createToken();
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const expiresAt = toPostgresDatetime(new Date(Date.now() + 60 * 60 * 1000));
+  await executeSql(`DELETE FROM admin_password_resets WHERE expires_at <= UTC_TIMESTAMP(3)`);
+  await executeSql(
+    `INSERT INTO admin_password_resets (token_hash, user_id, expires_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE
+     SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, created_at = now()`,
+    [tokenHash, account.id, expiresAt],
+  );
+
+  return { token, name: account.name, email: account.email };
+}
+
+export async function revokeAdminPasswordReset(token: string): Promise<void> {
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  await executeSql(`DELETE FROM admin_password_resets WHERE token_hash = ?`, [tokenHash]);
+}
+
+export async function resetAdminPassword(token: string, password: string): Promise<boolean> {
+  if (password.length < 12) {
+    throw new Error("New password must be at least 12 characters.");
+  }
+  if (!/^[a-f0-9]{64}$/.test(token)) return false;
+
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const passwordHash = await bcrypt.hash(password, 12);
+  const userId = await withTransaction(async (conn) => {
+    const [tokens] = await conn.query<AdminResetTokenRow[]>(
+      `SELECT user_id FROM admin_password_resets
+       WHERE token_hash = ? AND expires_at > UTC_TIMESTAMP(3)
+       LIMIT 1 FOR UPDATE`,
+      [tokenHash],
+    );
+    const reset = tokens[0];
+    if (!reset) return null;
+
+    await conn.execute(`UPDATE admin_users SET password_hash = ? WHERE id = ?`, [passwordHash, reset.user_id]);
+    await conn.execute(`DELETE FROM admin_password_resets WHERE user_id = ?`, [reset.user_id]);
+    await conn.execute(`DELETE FROM admin_sessions WHERE user_id = ?`, [reset.user_id]);
+    await conn.execute(`DELETE FROM admin_pending_logins WHERE user_id = ?`, [reset.user_id]);
+    return reset.user_id;
+  });
+  if (userId === null) return false;
+
+  await logAdminActivity({
+    userId,
+    actorName: "Self-service recovery",
+    action: "admin.password_reset",
+    entityType: "admin_user",
+    entityId: userId,
+    details: "Staff password reset using email recovery",
+  });
+  return true;
 }
 
 export function generateTotpSecret(): string {

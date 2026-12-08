@@ -4001,6 +4001,12 @@ button {
   box-shadow: 0 32px 90px rgb(3 15 32 / 38%);
 }
 
+.admin-login-card--recovery {
+  width: min(520px, 100%);
+  min-height: 0;
+  display: block;
+}
+
 .admin-login-brand {
   display: flex;
   flex-direction: column;
@@ -4203,6 +4209,28 @@ button {
   padding: 10px;
   color: #a8151d;
   font-size: 12px;
+}
+
+.admin-login-notice {
+  border: 1px solid #b9dfc7;
+  border-radius: 6px;
+  background: #f0fff4;
+  padding: 10px;
+  color: #176b36;
+  font-size: 12px;
+}
+
+.admin-login-forgot {
+  justify-self: end;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.admin-login-forgot:hover {
+  color: var(--navy);
+  text-decoration: underline;
 }
 
 .totp-setup {

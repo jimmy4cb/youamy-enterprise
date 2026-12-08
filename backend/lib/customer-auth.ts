@@ -57,7 +57,6 @@ export async function getCurrentCustomer(): Promise<CustomerUser | null> {
     city: row.city || "",
   };
 }
-
 export async function createCustomerSession(customerId: string): Promise<string> {
   const sessionId = crypto.randomBytes(32).toString("hex");
   const expiresAt = toPostgresDatetime(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000));
@@ -154,3 +153,4 @@ export async function authenticateCustomer(identifier: string, password: string)
     city: row.city || "",
   };
 }
+

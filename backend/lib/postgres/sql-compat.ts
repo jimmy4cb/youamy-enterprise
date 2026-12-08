@@ -61,7 +61,7 @@ function toPostgresSql(sql: string): { text: string; ignoredConflict: boolean; r
 
 function qualifyTables(sql: string): string {
   const tables = [
-    "admin_users", "admin_sessions", "admin_pending_logins", "activity_log", "customers",
+    "admin_users", "admin_sessions", "admin_pending_logins", "admin_password_resets", "activity_log", "customers",
     "customer_sessions", "jobs", "job_applications", "job_application_events", "products",
     "carts", "cart_items", "saved_items", "orders", "order_items", "payments",
     "order_status_events", "client_alerts", "appointment_requests", "inquiries", "site_settings",

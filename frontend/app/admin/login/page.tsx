@@ -139,6 +139,7 @@ export default function AdminLoginPage() {
               <button className="admin-login-submit" type="submit" disabled={loading}>
                 {loading ? "Signing in…" : "Sign in"}
               </button>
+              <Link className="admin-login-forgot" href="/admin/forgot-password">Forgot your password?</Link>
             </form>
           ) : (
             <form onSubmit={verify} className="admin-login-form">
