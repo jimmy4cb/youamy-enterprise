@@ -25,6 +25,7 @@ export function getPostgresPool(): CompatiblePool {
   if (!global.__youamyPostgresPool) {
     global.__youamyPostgresPool = new Pool({
       connectionString: getConnectionString(),
+      ssl: { rejectUnauthorized: false },
       max: 3,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,

@@ -7,6 +7,7 @@ import AdminInquiries from "@/components/admin-inquiries";
 import AdminAppointments from "@/components/admin-appointments";
 import AdminJobApplications from "@/components/admin-job-applications";
 import { AdminOverviewSkeleton, AdminTableSkeleton } from "@/components/skeletons";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type AdminSection =
   | "overview"
@@ -258,6 +259,7 @@ function Icon({
 }
 
 export default function AdminDashboard({ user }: { user: { name: string; role: string } }) {
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [section, setSection] = useState<AdminSection>("overview");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
@@ -289,6 +291,7 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
   const [showStaffForm, setShowStaffForm] = useState(false);
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [totpSecret, setTotpSecret] = useState("");
+  const [totpFactorId, setTotpFactorId] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
 
@@ -574,7 +577,6 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
       body: JSON.stringify({
         name: data.get("name"),
         email: data.get("email"),
-        password: data.get("password"),
         role: data.get("role"),
       }),
     });
@@ -584,7 +586,7 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
       return;
     }
     setShowStaffForm(false);
-    setNotice("Staff account created.");
+    setNotice("Staff invitation sent. They can set a password from the email link.");
     refreshStaffAndSecurity();
   }
 
@@ -611,7 +613,10 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
       body: JSON.stringify({ action: "setup" }),
     });
     const data = await res.json();
-    if (res.ok) setTotpSecret(data.secret);
+    if (res.ok) {
+      setTotpSecret(data.secret);
+      setTotpFactorId(data.factorId);
+    }
     else setError(data.error || "Could not start 2FA setup.");
   }
 
@@ -621,12 +626,13 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
     const res = await fetch("/api/admin/auth/security", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "enable", code: totpCode }),
+      body: JSON.stringify({ action: "enable", factorId: totpFactorId, code: totpCode }),
     });
     const data = await res.json();
     if (res.ok) {
       setTotpEnabled(true);
       setTotpSecret("");
+      setTotpFactorId("");
       setTotpCode("");
       setNotice("Two-factor authentication enabled on your account.");
     } else {
@@ -642,7 +648,12 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
     });
     if (res.ok) {
       setTotpEnabled(false);
+      setTotpSecret("");
+      setTotpFactorId("");
       setNotice("Two-factor authentication disabled.");
+    } else {
+      const data = await res.json();
+      setError(data.error || "Could not disable two-factor authentication.");
     }
   }
 
@@ -651,7 +662,6 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
     setError("");
     const form = event.currentTarget;
     const data = new FormData(form);
-    const currentPassword = String(data.get("currentPassword") || "");
     const newPassword = String(data.get("newPassword") || "");
     const confirmPassword = String(data.get("confirmPassword") || "");
 
@@ -667,7 +677,6 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "change_password",
-          currentPassword,
           newPassword,
           confirmPassword,
         }),
@@ -920,7 +929,11 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
             className="admin-nav-item"
             type="button"
             onClick={async () => {
-              await fetch("/api/admin/auth/logout", { method: "POST" });
+              const { error } = await supabase.auth.signOut({ scope: "local" });
+              if (error) {
+                setError(error.message);
+                return;
+              }
               window.location.assign("/admin/login");
             }}
           >
@@ -1311,10 +1324,6 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
                 </div>
                 <form className="admin-form" onSubmit={changePassword}>
                   <label>
-                    Current password
-                    <input name="currentPassword" type="password" autoComplete="current-password" required />
-                  </label>
-                  <label>
                     New password
                     <input name="newPassword" type="password" autoComplete="new-password" minLength={12} required />
                   </label>
@@ -1662,7 +1671,7 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
             <form className="admin-form" onSubmit={addStaff}>
               <label>Name<input name="name" required /></label>
               <label>Email<input name="email" type="email" required /></label>
-              <label>Password (min 12 chars)<input name="password" type="password" minLength={12} required /></label>
+              <p>They will receive an email invitation to set their password and enroll in TOTP if desired.</p>
               <label>Role
                 <select name="role" defaultValue="listings_admin">
                   <option value="super_admin">Super admin</option>

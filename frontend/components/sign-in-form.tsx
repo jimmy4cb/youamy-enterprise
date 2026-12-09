@@ -7,6 +7,7 @@ import { SiteHeader, SiteFooter } from "@/components/site-shell";
 
 type AuthResponse = {
   error?: string;
+  confirmationRequired?: boolean;
 };
 
 async function readAuthResponse(response: Response): Promise<AuthResponse> {
@@ -29,6 +30,7 @@ async function readAuthResponse(response: Response): Promise<AuthResponse> {
 
   return {
     error: "error" in parsed && typeof parsed.error === "string" ? parsed.error : undefined,
+    confirmationRequired: "confirmationRequired" in parsed && parsed.confirmationRequired === true,
   };
 }
 
@@ -43,6 +45,15 @@ export default function SignInForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState(
+    params.get("confirmed") === "1"
+      ? "Your email is confirmed. Sign in with your new password."
+      : params.get("emailSetup") === "sent"
+      ? "We sent an email setup link. Open it to set a new password."
+      : params.get("error") === "confirmation"
+      ? "We could not confirm that email link. Request a new one or try signing in."
+      : "",
+  );
   const [busy, setBusy] = useState(false);
 
   const safeNextPath = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/checkout";
@@ -51,6 +62,7 @@ export default function SignInForm() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const response = await fetch("/api/shop/auth/login", {
         method: "POST",
@@ -71,6 +83,7 @@ export default function SignInForm() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const response = await fetch("/api/shop/auth/register", {
         method: "POST",
@@ -79,6 +92,11 @@ export default function SignInForm() {
       });
       const result = await readAuthResponse(response);
       if (!response.ok) throw new Error(result.error || "Could not create account.");
+      if (result.confirmationRequired) {
+        setNotice("Check your email to confirm your account before signing in.");
+        setBusy(false);
+        return;
+      }
       router.replace(safeNextPath);
       router.refresh();
     } catch (reason) {
@@ -104,7 +122,7 @@ export default function SignInForm() {
               role="tab"
               aria-selected={mode === "login"}
               className={mode === "login" ? "active" : ""}
-              onClick={() => { setMode("login"); setError(""); }}
+              onClick={() => { setMode("login"); setError(""); setNotice(""); }}
             >
               Sign in
             </button>
@@ -113,7 +131,7 @@ export default function SignInForm() {
               role="tab"
               aria-selected={mode === "register"}
               className={mode === "register" ? "active" : ""}
-              onClick={() => { setMode("register"); setError(""); }}
+              onClick={() => { setMode("register"); setError(""); setNotice(""); }}
             >
               Create account
             </button>
@@ -142,10 +160,11 @@ export default function SignInForm() {
                 />
               </label>
               {error && <p className="journey-error">{error}</p>}
+              {notice && <p role="status">{notice}</p>}
               <button type="submit" disabled={busy}>
                 {busy ? "Signing in…" : "Sign in and continue"}
               </button>
-
+              <Link className="journey-back" href="/client/forgot-password">Forgot your password?</Link>
             </form>
           ) : (
             <form className="journey-form" onSubmit={submitRegister}>
@@ -170,7 +189,7 @@ export default function SignInForm() {
                 />
               </label>
               <label>
-                Email address (optional if phone provided)
+                Email address (required for email sign-in and password reset)
                 <input
                   type="email"
                   value={email}
@@ -191,6 +210,7 @@ export default function SignInForm() {
                 />
               </label>
               {error && <p className="journey-error">{error}</p>}
+              {notice && <p role="status">{notice}</p>}
               <button type="submit" disabled={busy}>
                 {busy ? "Creating account…" : "Create account and continue"}
               </button>

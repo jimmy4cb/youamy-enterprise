@@ -123,12 +123,13 @@ button {
 }
 
 .brand-logo {
-  width: 64px;
+  width: 48px;
   height: 48px;
   flex: 0 0 auto;
   border-radius: 50%;
   align-items: center;
-  object-fit: contain;
+  /* object-fit: contain; */
+  border-radius: -5px;
 }
 
 .brand-copy {
@@ -559,7 +560,7 @@ button {
   width: 25px;
   height: 25px;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 25px;
   background: var(--red);
   color: white;
   font-size: 13px;

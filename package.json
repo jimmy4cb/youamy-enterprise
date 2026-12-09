@@ -9,10 +9,12 @@
     "start": "next start frontend -H 0.0.0.0 -p 3000",
     "typecheck": "tsc --noEmit -p frontend/tsconfig.json",
     "db:check": "node --env-file=frontend/.env scripts/check-supabase.mjs",
-    "admin:bootstrap": "node --env-file=frontend/.env scripts/bootstrap-admin.mjs"
+    "admin:bootstrap": "node --env-file=frontend/.env scripts/bootstrap-admin.mjs",
+    "admin:link-staff-auth": "node --env-file=frontend/.env scripts/link-staff-auth.mjs",
+    "client:link-auth": "node --env-file=frontend/.env scripts/link-customer-auth.mjs"
   },
   "dependencies": {
-    "@supabase/server": "^1.9.2",
+    "@supabase/server": "^1.10.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "bcryptjs": "^3.0.3",

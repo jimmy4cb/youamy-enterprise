@@ -2,16 +2,60 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [step, setStep] = useState<"password" | "verify">("password");
-  const [setupSecret, setSetupSecret] = useState("");
+  const [factorId, setFactorId] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  async function finishLogin() {
+    const response = await fetch("/api/admin/auth/check", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) {
+      await supabase.auth.signOut({ scope: "local" });
+      throw new Error(result.error || "This account cannot access the staff workspace.");
+    }
+    router.replace("/admin");
+    router.refresh();
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function checkExistingSession() {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError && userError.name !== "AuthSessionMissingError") throw userError;
+      if (!userData.user || !active) return;
+
+      const { data: assurance, error: assuranceError } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
+        const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+        if (factorsError) throw factorsError;
+        const factor = factors.totp.find((candidate) => candidate.status === "verified");
+        if (!factor) throw new Error("No verified authenticator factor is available for this account.");
+        if (active) {
+          setFactorId(factor.id);
+          setStep("verify");
+        }
+        return;
+      }
+
+      await finishLogin();
+    }
+
+    checkExistingSession().catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not verify your staff session.");
+    });
+    return () => { active = false; };
+  }, [router, supabase]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,30 +63,28 @@ export default function AdminLoginPage() {
     setError("");
     try {
       const data = new FormData(event.currentTarget);
-      const response = await fetch("/api/admin/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: data.get("email"),
-          password: data.get("password"),
-        }),
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: String(data.get("email") || "").trim().toLowerCase(),
+        password: String(data.get("password") || ""),
       });
-      const result = await response.json();
-      if (!response.ok) {
-        setError(result.error || "Could not sign in.");
-        setLoading(false);
+      if (signInError) throw signInError;
+
+      const { data: assurance, error: assuranceError } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
+        const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+        if (factorsError) throw factorsError;
+        const factor = factors.totp.find((candidate) => candidate.status === "verified");
+        if (!factor) throw new Error("No verified authenticator factor is available for this account.");
+        setFactorId(factor.id);
+        setStep("verify");
         return;
       }
-      if (!result.needsTwoStep && !result.requireTotp) {
-        router.push("/admin");
-        router.refresh();
-        return;
-      }
-      setSetupSecret(result.setupSecret || "");
-      setStep("verify");
-      setLoading(false);
-    } catch {
-      setError("Network error while signing in.");
+      await finishLogin();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not sign in.");
+    } finally {
       setLoading(false);
     }
   }
@@ -53,21 +95,18 @@ export default function AdminLoginPage() {
     setError("");
     try {
       const data = new FormData(event.currentTarget);
-      const response = await fetch("/api/admin/auth/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: data.get("code") }),
+      const challenge = await supabase.auth.mfa.challenge({ factorId });
+      if (challenge.error) throw challenge.error;
+      const verification = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.data.id,
+        code: String(data.get("code") || "").trim(),
       });
-      const result = await response.json();
-      if (!response.ok) {
-        setError(result.error || "Verification failed.");
-        setLoading(false);
-        return;
-      }
-      router.push("/admin");
-      router.refresh();
-    } catch {
-      setError("Network error while verifying code.");
+      if (verification.error) throw verification.error;
+      await finishLogin();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not verify the authenticator code.");
+    } finally {
       setLoading(false);
     }
   }
@@ -143,13 +182,6 @@ export default function AdminLoginPage() {
             </form>
           ) : (
             <form onSubmit={verify} className="admin-login-form">
-              {setupSecret && (
-                <div className="totp-setup">
-                  <strong>Set up authenticator</strong>
-                  <span>Add this secret to your authenticator app:</span>
-                  <code>{setupSecret}</code>
-                </div>
-              )}
               <label>
                 Verification code
                 <input
@@ -170,9 +202,10 @@ export default function AdminLoginPage() {
               <button
                 className="admin-login-secondary"
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  await supabase.auth.signOut({ scope: "local" });
+                  setFactorId("");
                   setError("");
-                  setSetupSecret("");
                   setStep("password");
                 }}
               >

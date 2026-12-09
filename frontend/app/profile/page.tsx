@@ -7,9 +7,12 @@ import { PanelSkeleton } from "@/components/skeletons";
 
 export default function ProfilePage() {
   const [form, setForm] = useState({ full_name: "", phone: "", email: "" });
+  const [emailToAdd, setEmailToAdd] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [addingEmail, setAddingEmail] = useState(false);
   const [authNeeded, setAuthNeeded] = useState(false);
 
   useEffect(() => {
@@ -59,6 +62,26 @@ export default function ProfilePage() {
     else setNotice("Profile saved.");
   }
 
+  async function addEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    setAddingEmail(true);
+    try {
+      const response = await fetch("/api/shop/auth/add-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailToAdd, currentPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not add an email address.");
+      window.location.assign("/sign-in?emailSetup=sent");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not add an email address.");
+      setAddingEmail(false);
+    }
+  }
+
   return (
     <>
       <SiteHeader />
@@ -85,6 +108,37 @@ export default function ProfilePage() {
                 {notice && <p className="journey-notice">{notice}</p>}
                 <button type="submit">Save profile</button>
               </form>
+              {!form.email && (
+                <form className="journey-form" onSubmit={addEmail}>
+                  <p className="journey-intro">
+                    Add an email to enable password reset. We will send a secure link to verify it and set a new password.
+                  </p>
+                  <label>
+                    Email address
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      value={emailToAdd}
+                      onChange={(event) => setEmailToAdd(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Current phone-account password
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                      required
+                    />
+                  </label>
+                  {error && <p className="journey-error" role="alert">{error}</p>}
+                  <button type="submit" disabled={addingEmail}>
+                    {addingEmail ? "Sending…" : "Add email and send setup link"}
+                  </button>
+                </form>
+              )}
               <nav className="profile-links"><Link href="/orders">My Orders</Link><Link href="/alerts">Alerts</Link><Link href="/saved">Saved items</Link></nav>
               <button
                 className="journey-signout"
