@@ -1,3 +1,4 @@
+
 import type { RowDataPacket } from "@backend/lib/postgres";
 import { executeSql, queryOne, queryRows } from "./postgres";
 import { bindDatabaseRoleForAdmin } from "./postgres/role-context";
@@ -20,18 +21,55 @@ export type AdminUser = {
 
 const rolePermissions: Record<AdminRole, readonly string[]> = {
   super_admin: ["*"],
-  listings_admin: ["listings.read", "listings.edit", "listings.status", "listings.archive", "clients.limited"],
-  orders_admin: ["orders.read", "orders.edit", "orders.refund", "clients.limited"],
-  support_agent: ["enquiries.read", "enquiries.create", "enquiries.reply", "orders.read", "clients.limited"],
-  content_editor: ["content.edit", "chatbot.edit", "listings.read"],
+
+  listings_admin: [
+    "listings.read",
+    "listings.edit",
+    "listings.status",
+    "listings.archive",
+    "clients.limited",
+  ],
+
+  orders_admin: [
+    "orders.read",
+    "orders.edit",
+    "orders.refund",
+    "clients.limited",
+  ],
+
+  support_agent: [
+    "enquiries.read",
+    "enquiries.create",
+    "enquiries.reply",
+    "orders.read",
+    "clients.limited",
+  ],
+
+  content_editor: [
+    "content.edit",
+    "chatbot.edit",
+    "listings.read",
+  ],
 };
 
-export function hasPermission(role: AdminRole, permission: string): boolean {
-  return rolePermissions[role]?.includes("*") || rolePermissions[role]?.includes(permission) || false;
+export function hasPermission(
+  role: AdminRole,
+  permission: string,
+): boolean {
+  const permissions = rolePermissions[role];
+
+  return (
+    permissions?.includes("*") === true ||
+    permissions?.includes(permission) === true
+  );
 }
 
-export function canAccessAdminSection(role: AdminRole, section: string): boolean {
+export function canAccessAdminSection(
+  role: AdminRole,
+  section: string,
+): boolean {
   if (role === "super_admin") return true;
+
   const sectionPermissions: Record<string, string> = {
     dashboard: "listings.read",
     listings: "listings.read",
@@ -45,7 +83,11 @@ export function canAccessAdminSection(role: AdminRole, section: string): boolean
     settings: "settings.edit",
     activity: "activity.read",
   };
-  return hasPermission(role, sectionPermissions[section] || "");
+
+  return hasPermission(
+    role,
+    sectionPermissions[section] || "",
+  );
 }
 
 interface SessionUserRow extends RowDataPacket {
@@ -57,15 +99,32 @@ interface SessionUserRow extends RowDataPacket {
 
 export async function getSessionUser(): Promise<AdminUser | null> {
   const supabase = await createSupabaseServerClient();
-  const { data: authResult, error: authError } = await supabase.auth.getUser();
-  if (authError?.name === "AuthSessionMissingError") return null;
+
+  const {
+    data: authResult,
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError?.name === "AuthSessionMissingError") {
+    return null;
+  }
+
   if (authError) throw authError;
   if (!authResult.user) return null;
 
-  const { data: assurance, error: assuranceError } =
-    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const {
+    data: assurance,
+    error: assuranceError,
+  } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
   if (assuranceError) throw assuranceError;
-  if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") return null;
+
+  if (
+    assurance.nextLevel === "aal2" &&
+    assurance.currentLevel !== "aal2"
+  ) {
+    return null;
+  }
 
   const row = await queryOne<SessionUserRow>(
     `SELECT id, name, email, role
@@ -76,7 +135,12 @@ export async function getSessionUser(): Promise<AdminUser | null> {
   );
 
   if (!row) return null;
-  bindDatabaseRoleForAdmin(row.role, Number(row.id));
+
+  bindDatabaseRoleForAdmin(
+    row.role,
+    Number(row.id),
+  );
+
   return {
     id: Number(row.id),
     name: row.name,
@@ -97,16 +161,21 @@ export async function logAdminActivity(params: {
 }) {
   try {
     await executeSql(
-      `INSERT INTO activity_log (user_id, actor_name, action, entity_type, entity_id, details, metadata)
+      `INSERT INTO activity_log
+       (user_id, actor_name, action, entity_type, entity_id, details, metadata)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         params.userId ?? null,
         params.actorName ?? "System",
         params.action,
         params.entityType ?? "system",
-        params.entityId !== undefined && params.entityId !== null ? String(params.entityId) : null,
+        params.entityId !== undefined && params.entityId !== null
+          ? String(params.entityId)
+          : null,
         (params.details ?? "").slice(0, 500),
-        params.metadata ? JSON.stringify(params.metadata) : null,
+        params.metadata
+          ? JSON.stringify(params.metadata)
+          : null,
       ],
     );
   } catch (error) {
@@ -116,7 +185,16 @@ export async function logAdminActivity(params: {
 
 export async function listRecentActivity(limit = 100) {
   return queryRows(
-    `SELECT id, user_id, actor_name, action, entity_type, entity_id, details, metadata, created_at
+    `SELECT
+       id,
+       user_id,
+       actor_name,
+       action,
+       entity_type,
+       entity_id,
+       details,
+       metadata,
+       created_at
      FROM activity_log
      ORDER BY created_at DESC, id DESC
      LIMIT ?`,
