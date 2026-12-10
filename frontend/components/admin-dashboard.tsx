@@ -282,6 +282,7 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ShopProduct | null>(null);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [processingProductId, setProcessingProductId] = useState<string | null>(null);
 
   const [orders, setOrders] = useState<ShopOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -531,6 +532,65 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
     refreshOverview();
   }
 
+
+  async function archiveShopProduct(product: ShopProduct) {
+    if (!window.confirm(`Archive "${product.title}"? It will no longer be available in the shop.`)) return;
+
+    setError("");
+    setProcessingProductId(product.id);
+
+    try {
+      const response = await fetch(`/api/admin/shop/products/${product.id}`, {
+        method: "DELETE",
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.error || "Could not archive this listing.");
+        return;
+      }
+
+      setNotice(`"${product.title}" has been archived.`);
+      refreshProducts();
+      refreshOverview();
+    } catch {
+      setError("A network error occurred while archiving this listing.");
+    } finally {
+      setProcessingProductId(null);
+    }
+  }
+
+  async function permanentlyDeleteShopProduct(product: ShopProduct) {
+    const confirmed = window.confirm(
+      `PERMANENTLY DELETE "${product.title}"?\n\nThis action cannot be undone. Listings with order history cannot be deleted.\n\nClick OK to continue.`
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setProcessingProductId(product.id);
+
+    try {
+      const response = await fetch(
+        `/api/admin/shop/products/${product.id}/permanent-delete`,
+        { method: "DELETE" }
+      );
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.error || "Could not permanently delete this listing.");
+        return;
+      }
+
+      setNotice(`"${product.title}" was permanently deleted.`);
+      refreshProducts();
+      refreshOverview();
+    } catch {
+      setError("A network error occurred while deleting this listing.");
+    } finally {
+      setProcessingProductId(null);
+    }
+  }
   async function updateOrderStatus(order: ShopOrder, status: string) {
     setError("");
     const response = await fetch("/api/admin/shop/orders", {
@@ -1208,7 +1268,29 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
                             <td>{product.booking_kind}</td>
                             <td>{product.purchasable && product.status === "available" ? "Live in shop" : product.status}</td>
                             <td>
-                              <button type="button" className="admin-edit-product" onClick={() => setEditingProduct(product)}>Edit</button>
+                              <div className="admin-product-actions">
+                                <button type="button" className="admin-edit-product" onClick={() => setEditingProduct(product)}>
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="admin-archive-product"
+                                  disabled={processingProductId === product.id}
+                                  onClick={() => void archiveShopProduct(product)}
+                                >
+                                  {processingProductId === product.id ? "Working..." : "Archive"}
+                                </button>
+                                {isSuperAdmin && (
+                                  <button
+                                    type="button"
+                                    className="admin-delete-product"
+                                    disabled={processingProductId === product.id}
+                                    onClick={() => void permanentlyDeleteShopProduct(product)}
+                                  >
+                                    Delete
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1757,3 +1839,4 @@ export default function AdminDashboard({ user }: { user: { name: string; role: s
     </main>
   );
 }
+
