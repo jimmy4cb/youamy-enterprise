@@ -7899,3 +7899,191 @@ html[data-theme="dark"] .journey-intro {
     height: 46px;
   }
 }
+
+/* =========================================
+   YOUAMY ENTERPRISES
+   PREMIUM ADMIN THEME
+========================================= */
+
+.admin-shell {
+  background: #f4f6fa !important;
+  color: #172033;
+}
+
+/* NAVIGATION SIDEBAR */
+.admin-sidebar {
+  background: #101d35 !important;
+  color: #ffffff !important;
+  border-right: 1px solid #263650;
+}
+
+.admin-sidebar,
+.admin-sidebar * {
+  color: inherit;
+}
+
+.admin-nav-item {
+  color: #c5cede !important;
+  border-radius: 9px;
+  margin: 4px 10px;
+  transition: all 0.2s ease;
+}
+
+.admin-nav-item:hover {
+  background: #1d304f !important;
+  color: #ffffff !important;
+}
+
+.admin-nav-item.active {
+  background: #263b5c !important;
+  color: #e8bd62 !important;
+  border-left: 3px solid #d5a642;
+}
+
+/* MAIN WORKSPACE */
+.admin-main {
+  background: #f4f6fa !important;
+}
+
+.admin-topbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e5e9f0;
+  box-shadow: 0 2px 8px rgba(15, 29, 53, 0.04);
+}
+
+/* CARDS */
+.admin-card,
+.admin-panel,
+.admin-stat-card {
+  background: #ffffff !important;
+  border: 1px solid #e6eaf0 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 5px 18px rgba(20, 35, 60, 0.045);
+}
+
+/* HEADINGS */
+.admin-main h1,
+.admin-main h2,
+.admin-main h3 {
+  color: #14233d;
+  letter-spacing: -0.3px;
+}
+
+/* TABLES */
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.admin-table thead {
+  background: #f0f3f8;
+}
+
+.admin-table th {
+  color: #53627a;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 15px;
+}
+
+.admin-table td {
+  padding: 15px;
+  border-bottom: 1px solid #edf0f5;
+  color: #26344b;
+}
+
+.admin-table tbody tr:hover {
+  background: #fafbfd;
+}
+
+/* GOLD PRIMARY ACTIONS */
+.admin-main button[type="submit"],
+.admin-primary-button {
+  background: #c99a36;
+  color: #14233d;
+  border: 1px solid #c99a36;
+  border-radius: 8px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.admin-main button[type="submit"]:hover,
+.admin-primary-button:hover {
+  background: #dfb85f;
+  border-color: #dfb85f;
+}
+
+/* PRODUCT ACTIONS */
+.admin-product-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.admin-product-actions button {
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-edit-product {
+  background: #eaf0fa;
+  color: #203b63;
+  border: 1px solid #d5dfef;
+}
+
+.admin-archive-product {
+  background: #fff5df;
+  color: #95620c;
+  border: 1px solid #f0dfb8;
+}
+
+.admin-delete-product {
+  background: #fff0f0;
+  color: #b42332;
+  border: 1px solid #f2cccc;
+}
+
+.admin-product-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* INPUTS */
+.admin-main input,
+.admin-main select,
+.admin-main textarea {
+  border: 1px solid #dce2eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172033;
+}
+
+.admin-main input:focus,
+.admin-main select:focus,
+.admin-main textarea:focus {
+  outline: none;
+  border-color: #c99a36;
+  box-shadow: 0 0 0 3px rgba(201, 154, 54, 0.13);
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .admin-product-actions {
+    min-width: 150px;
+  }
+
+  .admin-table {
+    min-width: 760px;
+  }
+
+  .admin-main {
+    overflow-x: auto;
+  }
+}
